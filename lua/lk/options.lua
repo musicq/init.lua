@@ -1,40 +1,65 @@
-local options = {
-  guicursor = "",
-  number = true,
-  relativenumber = true,
+local opt = vim.opt
 
-  tabstop = 2,
-  softtabstop = 2,
-  shiftwidth = 2,
-  expandtab = true,
+-- UI
+opt.guicursor = ""
+opt.number = true
+opt.relativenumber = true
+opt.cursorline = true
+opt.signcolumn = "yes"
+opt.termguicolors = true
+opt.laststatus = 3 -- one global statusline
+opt.showmode = false -- lualine shows the mode
+opt.winborder = "rounded" -- default border for every floating window
+opt.pumheight = 12
+opt.scrolloff = 8
+opt.sidescrolloff = 8
+opt.smoothscroll = true
+opt.wrap = false
+opt.splitright = true
+opt.splitbelow = true
+opt.splitkeep = "screen"
+opt.fillchars = { eob = " " }
+opt.shortmess:append({ I = true, c = true })
 
-  smartindent = true,
+-- Editing
+opt.tabstop = 2
+opt.softtabstop = 2
+opt.shiftwidth = 2
+opt.expandtab = true
+opt.smartindent = true
+opt.virtualedit = "block"
+opt.confirm = true -- ask instead of failing on :q with unsaved changes
+opt.completeopt = "menu,menuone,noselect,popup"
+opt.isfname:append("@-@")
 
-  wrap = false,
-  swapfile = false,
-  backup = false,
-  undodir = os.getenv("HOME") .. "/.vim/undodir",
-  undofile = true,
-  hlsearch = true,
-  incsearch = true,
-  completeopt = "menu,menuone,noselect,popup",
-  termguicolors = true,
-  scrolloff = 8,
-  signcolumn = "yes",
-  updatetime = 200,
-  colorcolumn = "0",
-  cursorline = true,
-  foldmethod = "indent",
-  foldenable = false
-}
+-- Search
+opt.ignorecase = true
+opt.smartcase = true
+opt.hlsearch = true
+opt.incsearch = true
+opt.inccommand = "split" -- live preview of :s
 
+-- Files
+opt.swapfile = false
+opt.backup = false
+opt.undofile = true
+opt.undodir = os.getenv("HOME") .. "/.vim/undodir"
+
+-- Timing
+opt.updatetime = 200
+opt.timeoutlen = 400
+
+-- Folding: treesitter sets foldexpr per window (see plugins/treesitter.lua);
+-- everything starts open.
+opt.foldlevel = 99
+opt.foldlevelstart = 99
+opt.foldtext = ""
+
+-- Disable unused providers
 vim.g.loaded_node_provider = 0
 vim.g.loaded_perl_provider = 0
 vim.g.loaded_python3_provider = 0
 vim.g.loaded_ruby_provider = 0
 
-vim.opt.isfname:append("@-@")
-
-for k, v in pairs(options) do
-  vim.opt[k] = v
-end
+-- Put Mason-installed binaries on PATH without loading mason.nvim at startup.
+vim.env.PATH = vim.fn.stdpath("data") .. "/mason/bin:" .. vim.env.PATH

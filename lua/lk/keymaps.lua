@@ -1,7 +1,10 @@
-local opts = { noremap = true, silent = true }
-local term_opts = { silent = true }
-local keymap = vim.api.nvim_set_keymap
+local map = vim.keymap.set
 
+vim.g.mapleader = " "
+vim.g.maplocalleader = " "
+map("", "<Space>", "<Nop>")
+
+-- Clear search highlight on <Esc> / <C-[>
 local function cancel_hlsearch()
   if vim.v.hlsearch == 1 then
     vim.cmd("nohlsearch")
@@ -9,73 +12,61 @@ local function cancel_hlsearch()
     vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes("<Esc>", true, false, true), "n", false)
   end
 end
+map("n", "<Esc>", cancel_hlsearch, { silent = true })
+map("n", "<C-[>", cancel_hlsearch, { silent = true })
+map("n", "<leader>nl", "<cmd>nohlsearch<cr>", { desc = "Clear search highlight" })
 
-keymap("", "<Space>", "<Nop>", opts)
-vim.g.mapleader = " "
-vim.g.maplocalleader = " "
+-- Clipboard / yank
+map({ "n", "v" }, "<leader>y", [["+y]], { desc = "Yank to system clipboard" })
+map("n", "Y", "Vy")
+-- Paste over a selection without overwriting the register (built-in visual P)
+map("x", "p", "P")
 
--- Modes
---   normal_mode = "n",
---   insert_mode = "i",
---   visual_mode = "v",
---   visual_block_mode = "x",
---   term_mode = "t",
---   command_mode = "c",
+-- Insert-mode cursor movement
+map("i", "<C-b>", "<Left>")
+map("i", "<C-f>", "<Right>")
 
--- Basic mappings
-keymap("n", "<leader>y", [["+y]], opts)
-keymap("v", "<leader>y", [["+y]], opts)
-keymap("n", "<leader>nl", ":nohlsearch<cr>", opts)
-keymap("n", "Y", "Vy", opts)
+-- Config
+map("n", "<leader>sc", "<cmd>e $MYVIMRC<cr>", { desc = "Edit config" })
+map("n", "<leader>sv", "<cmd>source %<cr>", { desc = "Source current file" })
 
--- cancel search highlight when press <ESC> or <C-[>
-vim.keymap.set("n", "<Esc>", cancel_hlsearch, { noremap = true, silent = true })
-vim.keymap.set("n", "<C-[>", cancel_hlsearch, { noremap = true, silent = true })
+-- Windows
+map("n", "<M-h>", "<C-w>h", { desc = "Window left" })
+map("n", "<M-l>", "<C-w>l", { desc = "Window right" })
+map("n", "<M-k>", "<C-w>k", { desc = "Window up" })
+map("n", "<M-j>", "<C-w>j", { desc = "Window down" })
+map("n", "<A-Up>", "<cmd>resize +2<cr>")
+map("n", "<A-Down>", "<cmd>resize -2<cr>")
+map("n", "<A-Left>", "<cmd>vertical resize -2<cr>")
+map("n", "<A-Right>", "<cmd>vertical resize +2<cr>")
 
-keymap("i", "<c-b>", "<Left>", opts)
-keymap("i", "<c-f>", "<Right>", opts)
+-- Visual: keep selection when indenting; move lines
+map("v", "<", "<gv")
+map("v", ">", ">gv")
+map("x", "<A-j>", ":move '>+1<cr>gv=gv", { silent = true, desc = "Move selection down" })
+map("x", "<A-k>", ":move '<-2<cr>gv=gv", { silent = true, desc = "Move selection up" })
 
--- keymap("n", "<a-h>", "^", opts)
--- keymap("v", "<a-h>", "^", opts)
--- keymap("n", "<a-l>", "g_", opts)
--- keymap("v", "<a-l>", "g_", opts)
+-- Terminal window navigation
+map("t", "<C-h>", [[<C-\><C-n><C-w>h]])
+map("t", "<C-j>", [[<C-\><C-n><C-w>j]])
+map("t", "<C-k>", [[<C-\><C-n><C-w>k]])
+map("t", "<C-l>", [[<C-\><C-n><C-w>l]])
 
--- Open vimrc
-keymap("n", "<leader>sc", ":e $MYVIMRC<cr>", opts)
-keymap("n", "<leader>sv", ":source %<cr>", opts)
+-- Diagnostics / toggles
+map("n", "<leader>xq", vim.diagnostic.setloclist, { desc = "Diagnostics to loclist" })
+map(
+  "n",
+  "<leader>th",
+  function() vim.lsp.inlay_hint.enable(not vim.lsp.inlay_hint.is_enabled({ bufnr = 0 }), { bufnr = 0 }) end,
+  { desc = "Toggle inlay hints" }
+)
+map("n", "<leader>tv", function()
+  local cfg = vim.diagnostic.config() or {}
+  if cfg.virtual_lines then
+    vim.diagnostic.config({ virtual_lines = false, virtual_text = require("lk.lsp").virtual_text })
+  else
+    vim.diagnostic.config({ virtual_lines = { current_line = true }, virtual_text = false })
+  end
+end, { desc = "Toggle diagnostic virtual lines" })
 
--- Normal --
-keymap("n", "<m-h>", "<c-w>h", opts)
-keymap("n", "<m-l>", "<c-w>l", opts)
-keymap("n", "<m-k>", "<c-w>k", opts)
-keymap("n", "<m-j>", "<c-w>j", opts)
-
--- Resize with arrows
-keymap("n", "<a-up>", ":resize +2<cr>", opts)
-keymap("n", "<a-down>", ":resize -2<cr>", opts)
-keymap("n", "<a-left>", ":vertical resize -2<cr>", opts)
-keymap("n", "<a-right>", ":vertical resize +2<cr>", opts)
-
--- Visual --
--- Stay in indent mode
-keymap("v", "<", "<gv", opts)
-keymap("v", ">", ">gv", opts)
-
--- Move text up and down
-keymap("v", "<a-j>", ":m .+1<cr>==", opts)
-keymap("v", "<a-k>", ":m .-2<cr>==", opts)
-keymap("v", "p", '"_dP', opts)
-
--- Visual Block --
--- Move text up and down
-keymap("x", "<a-j>", ":move '>+1<cr>gv-gv", opts)
-keymap("x", "<a-k>", ":move '<-2<cr>gv-gv", opts)
-
--- Terminal --
--- Better terminal navigation
-keymap("t", "<c-h>", "<c-\\><c-n><c-w>h", term_opts)
-keymap("t", "<c-j>", "<c-\\><c-n><c-w>j", term_opts)
-keymap("t", "<c-k>", "<c-\\><c-n><c-w>k", term_opts)
-keymap("t", "<c-l>", "<c-\\><c-n><c-w>l", term_opts)
-
--- Plugin keymaps are in plugins.lua (lazy keys)
+-- Plugin keymaps live with their plugin specs (lua/lk/plugins/*)
