@@ -68,7 +68,7 @@ return {
       require("ibl").setup({
         indent = { highlight = { "IndentLineColor" }, char = "▏" },
         scope = { highlight = { "ActiveIndentLineColor" } },
-        exclude = { filetypes = { "oil", "help", "lazy", "mason", "toggleterm" } },
+        exclude = { filetypes = { "oil", "help", "lazy", "mason", "toggleterm", "bigfile" } },
       })
       hooks.register(hooks.type.SCOPE_HIGHLIGHT, hooks.builtin.scope_highlight_from_extmark)
     end,
@@ -99,6 +99,7 @@ return {
         { "<leader>r", group = "rename" },
         { "<leader>c", group = "code" },
         { "<leader>b", group = "blame" },
+        { "<leader>q", group = "session" },
       },
     },
     keys = {

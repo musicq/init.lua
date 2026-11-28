@@ -1,5 +1,3 @@
-local max_filesize = 1024 * 1024 -- skip treesitter on files over 1 MB
-
 return {
   {
     "nvim-treesitter/nvim-treesitter",
@@ -43,9 +41,6 @@ return {
         group = vim.api.nvim_create_augroup("lk_treesitter", { clear = true }),
         callback = function(event)
           local buf = event.buf
-          local ok_stat, stat = pcall(vim.uv.fs_stat, vim.api.nvim_buf_get_name(buf))
-          if ok_stat and stat and stat.size > max_filesize then return end
-
           -- fails silently for filetypes without an installed parser
           if not pcall(vim.treesitter.start, buf) then return end
 
@@ -57,6 +52,32 @@ return {
           if event.match ~= "yaml" then vim.bo[buf].indentexpr = "v:lua.require'nvim-treesitter'.indentexpr()" end
         end,
       })
+    end,
+  },
+  {
+    "nvim-treesitter/nvim-treesitter-textobjects",
+    branch = "main",
+    opts = { select = { lookahead = true }, move = { set_jumps = true } },
+    keys = function()
+      local function sel(query)
+        return function() require("nvim-treesitter-textobjects.select").select_textobject(query, "textobjects") end
+      end
+      local function move(fn, query)
+        return function() require("nvim-treesitter-textobjects.move")[fn](query, "textobjects") end
+      end
+      local xo, nxo = { "x", "o" }, { "n", "x", "o" }
+      return {
+        { "af", sel("@function.outer"), mode = xo, desc = "a function" },
+        { "if", sel("@function.inner"), mode = xo, desc = "inner function" },
+        { "ac", sel("@class.outer"), mode = xo, desc = "a class" },
+        { "ic", sel("@class.inner"), mode = xo, desc = "inner class" },
+        { "aa", sel("@parameter.outer"), mode = xo, desc = "a parameter" },
+        { "ia", sel("@parameter.inner"), mode = xo, desc = "inner parameter" },
+        { "]f", move("goto_next_start", "@function.outer"), mode = nxo, desc = "Next function start" },
+        { "[f", move("goto_previous_start", "@function.outer"), mode = nxo, desc = "Previous function start" },
+        { "]F", move("goto_next_end", "@function.outer"), mode = nxo, desc = "Next function end" },
+        { "[F", move("goto_previous_end", "@function.outer"), mode = nxo, desc = "Previous function end" },
+      }
     end,
   },
   {

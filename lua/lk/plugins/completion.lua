@@ -2,6 +2,7 @@ return {
   {
     "saghen/blink.cmp",
     version = "1.*", -- release tags ship a prebuilt Rust fuzzy matcher
+    dependencies = { "rafamadriz/friendly-snippets" },
     event = { "InsertEnter", "CmdlineEnter" },
     opts = {
       keymap = {

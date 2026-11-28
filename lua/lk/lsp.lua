@@ -3,14 +3,13 @@
 -- options.lua), so mason.nvim itself never loads unless you run :Mason.
 local M = {}
 
--- lspconfig names of servers to enable. Linters/formatters (eslint, oxlint,
--- oxfmt, tailwindcss) only attach in projects that have their config files.
--- rust_analyzer is handled by rustaceanvim.
+-- lspconfig names of servers to enable. oxfmt and tailwindcss only attach in
+-- projects that have their config files; oxlint attaches to every JS/TS
+-- project (see oxlint_root below). rust_analyzer is handled by rustaceanvim.
 M.servers = {
   "lua_ls",
   "ts_ls", -- switch to "tsc" once a TypeScript 7 `tsc` is on PATH (never both)
-  "eslint",
-  "oxlint",
+  "oxlint", -- replaces eslint; convert eslint configs with `npx @oxlint/migrate`
   "oxfmt",
   "cssls",
   "css_variables",
@@ -26,7 +25,6 @@ M.servers = {
 M.mason_packages = {
   "lua-language-server",
   "typescript-language-server",
-  "eslint-lsp",
   "oxlint",
   "oxfmt",
   "css-lsp",
@@ -43,6 +41,21 @@ M.mason_packages = {
 }
 
 M.virtual_text = { spacing = 2, source = "if_many", prefix = "●" }
+
+-- Upstream oxlint only attaches where an oxlint config exists. Prefer that
+-- directory, but fall back to the project root so oxlint (with its default
+-- rules) lints every JS/TS project, as eslint did before.
+function M.oxlint_root(bufnr, on_dir)
+  if vim.api.nvim_buf_get_name(bufnr) == "" then return end
+  if vim.fs.root(bufnr, { "deno.json", "deno.jsonc", "deno.lock" }) then return end
+  local root = vim.fs.root(bufnr, { ".oxlintrc.json", ".oxlintrc.jsonc", "oxlint.config.ts" })
+    or vim.fs.root(bufnr, {
+      { "package-lock.json", "yarn.lock", "pnpm-lock.yaml", "bun.lockb", "bun.lock" },
+      ".git",
+    })
+    or vim.fs.root(bufnr, "package.json")
+  if root then on_dir(root) end
+end
 
 local function on_attach(event)
   local client = vim.lsp.get_client_by_id(event.data.client_id)
@@ -62,6 +75,7 @@ local function on_attach(event)
   map("n", "<leader>rn", vim.lsp.buf.rename, "Rename symbol")
   map("n", "<leader>ca", vim.lsp.buf.code_action, "Code action")
   map("n", "gl", vim.diagnostic.open_float, "Line diagnostics")
+  if client.name == "oxlint" then map("n", "<leader>cf", "<cmd>LspOxlintFixAll<cr>", "Oxlint fix all") end
 
   if client:supports_method("textDocument/documentHighlight", buf) and not vim.b[buf].lk_doc_highlight then
     vim.b[buf].lk_doc_highlight = true
@@ -109,9 +123,25 @@ function M.setup()
       Lua = {
         workspace = { checkThirdParty = false },
         completion = { callSnippet = "Replace" },
+        hint = { enable = true, arrayIndex = "Disable" },
       },
     },
   })
+
+  -- ts_ls only returns inlay hints when asked to (toggle with <leader>th)
+  local ts_inlay = {
+    includeInlayParameterNameHints = "literals",
+    includeInlayFunctionParameterTypeHints = true,
+    includeInlayVariableTypeHints = false,
+    includeInlayPropertyDeclarationTypeHints = true,
+    includeInlayFunctionLikeReturnTypeHints = true,
+    includeInlayEnumMemberValueHints = true,
+  }
+  vim.lsp.config("ts_ls", {
+    settings = { typescript = { inlayHints = ts_inlay }, javascript = { inlayHints = ts_inlay } },
+  })
+
+  vim.lsp.config("oxlint", { root_dir = M.oxlint_root })
 
   vim.api.nvim_create_autocmd("LspAttach", {
     group = vim.api.nvim_create_augroup("lk_lsp", { clear = true }),
