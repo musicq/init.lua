@@ -72,10 +72,11 @@ keymap("x", "<a-j>", ":move '>+1<cr>gv-gv", opts)
 keymap("x", "<a-k>", ":move '<-2<cr>gv-gv", opts)
 
 -- Terminal --
--- Better terminal navigation
-keymap("t", "<c-h>", "<c-\\><c-n><c-w>h", term_opts)
-keymap("t", "<c-j>", "<c-\\><c-n><c-w>j", term_opts)
-keymap("t", "<c-k>", "<c-\\><c-n><c-w>k", term_opts)
-keymap("t", "<c-l>", "<c-\\><c-n><c-w>l", term_opts)
+-- Same alt-h/j/k/l pane navigation as normal mode. Ctrl-h/j/k/l are left to the
+-- shell (backspace, accept-line, kill-line, clear-screen).
+keymap("t", "<m-h>", "<c-\\><c-n><c-w>h", term_opts)
+keymap("t", "<m-j>", "<c-\\><c-n><c-w>j", term_opts)
+keymap("t", "<m-k>", "<c-\\><c-n><c-w>k", term_opts)
+keymap("t", "<m-l>", "<c-\\><c-n><c-w>l", term_opts)
 
 -- Plugin keymaps are in plugins.lua (lazy keys)

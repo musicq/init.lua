@@ -16,6 +16,49 @@ end
 
 vim.opt.rtp:prepend(lazypath)
 
+-- vitesse is built on colorbuddy, which takes ~13 ms to run on every startup.
+-- The highlight groups it produces are cached and re-applied directly (~0.5 ms).
+-- The cache key is the two plugins' commits in lazy-lock.json, so updating
+-- either one rebuilds it on the next start.
+local function load_vitesse()
+  local cache_path = vim.fn.stdpath("cache") .. "/vitesse-highlights.lua"
+  local lock = io.open(vim.fn.stdpath("config") .. "/lazy-lock.json")
+  local lock_text = lock and lock:read("*a") or ""
+  if lock then lock:close() end
+  local key = (lock_text:match('"vitesse.nvim":[^}]-"commit": "(%x+)"') or "?")
+    .. (lock_text:match('"colorbuddy.nvim":[^}]-"commit": "(%x+)"') or "?")
+
+  local ok, cache = pcall(dofile, cache_path)
+  if ok and type(cache) == "table" and cache.key == key then
+    vim.o.background = cache.background
+    for name, spec in pairs(cache.groups) do
+      vim.api.nvim_set_hl(0, name, spec)
+    end
+    for i, color in pairs(cache.terminal) do
+      vim.g["terminal_color_" .. i] = color
+    end
+    vim.g.colors_name = cache.colors_name
+    return
+  end
+
+  vim.cmd.colorscheme("vitesse")
+  local terminal = {}
+  for i = 0, 15 do
+    terminal[i] = vim.g["terminal_color_" .. i]
+  end
+  local file = io.open(cache_path, "w")
+  if file then
+    file:write("return " .. vim.inspect({
+      key = key,
+      background = vim.o.background,
+      colors_name = vim.g.colors_name,
+      groups = vim.api.nvim_get_hl(0, {}),
+      terminal = terminal,
+    }))
+    file:close()
+  end
+end
+
 require('lazy').setup({
   -- theme (only load the one you use)
   {
@@ -24,12 +67,14 @@ require('lazy').setup({
     priority = 1000,
     dependencies = { "tjdevries/colorbuddy.nvim" },
     config = function()
-      vim.cmd([[colorscheme vitesse]])
-      local hl = require("vitesse.util").hl
+      load_vitesse()
+      local hl = function(name, spec) vim.api.nvim_set_hl(0, name, spec) end
       hl("CursorLine", { bg = "#111111" })
       hl("LspReferenceText", { bg = "#222222" })
       hl("LspReferenceRead", { bg = "#222222" })
       hl("LspReferenceWrite", { bg = "#222222" })
+      -- vitesse draws pane separators in the foreground color (near white)
+      hl("WinSeparator", { fg = "#333333", bg = "NONE" })
     end,
   },
 
@@ -76,11 +121,6 @@ require('lazy').setup({
           map("n", "gl", vim.diagnostic.open_float, "Line diagnostics")
           map("n", "[d", function() vim.diagnostic.jump({ count = -1, float = true }) end, "Previous diagnostic")
           map("n", "]d", function() vim.diagnostic.jump({ count = 1, float = true }) end, "Next diagnostic")
-
-          if client and client:supports_method("textDocument/completion", event.buf) then
-            vim.lsp.completion.enable(true, client.id, event.buf, { autotrigger = true })
-            map("i", "<C-,>", vim.lsp.completion.get, "LSP completion")
-          end
 
           local supports_document_highlight = client
             and client:supports_method("textDocument/documentHighlight", event.buf)
@@ -431,7 +471,8 @@ require('lazy').setup({
   -- Git
   {
     "lewis6991/gitsigns.nvim",
-    event = { "BufReadPre", "BufNewFile" },
+    -- After the first screen is drawn; setup attaches to buffers already open.
+    event = "VeryLazy",
     keys = {
       { "<leader>bl", "<cmd>Gitsigns blame_line<cr>",   desc = "Git blame line" },
       { "<leader>ph", "<cmd>Gitsigns preview_hunk<cr>", desc = "Git preview hunk" },
@@ -491,56 +532,41 @@ require('lazy').setup({
         },
       })
 
-      function _G.set_terminal_keymaps()
-        local opts = { noremap = true }
-        vim.api.nvim_buf_set_keymap(0, "t", "<C-\\>", [[<C-\><C-n>]], opts)
-        vim.api.nvim_buf_set_keymap(0, "t", "<M-m>", [[<C-\><C-n>:lua _ToggleCurrentTerminalFullscreen()<CR>i]], {
-          noremap = true, silent = true, desc = "Toggle terminal fullscreen",
-        })
-      end
-
-      vim.api.nvim_create_autocmd("TermOpen", {
-        pattern = "term://*",
-        callback = function() set_terminal_keymaps() end,
-      })
-
       local Terminal = require("toggleterm.terminal").Terminal
       local node = Terminal:new({ cmd = "node", hidden = true })
       function _NODE_TOGGLE() node:toggle() end
 
-      local term_fullscreen_state = { win_id = nil, prev_height = nil, prev_width = nil, active = false }
-
-      local function reset_fullscreen_state()
-        term_fullscreen_state = { win_id = nil, prev_height = nil, prev_width = nil, active = false }
-      end
-
+      -- Maximize the current window, or restore the exact layout from before.
+      -- The saved layout lives on the window, so each terminal toggles on its own.
       function _ToggleCurrentTerminalFullscreen()
-        local current_win = vim.api.nvim_get_current_win()
-        local saved_win_valid = term_fullscreen_state.win_id and vim.api.nvim_win_is_valid(term_fullscreen_state.win_id)
-        if term_fullscreen_state.active and not saved_win_valid then
-          reset_fullscreen_state()
-        end
-        local is_same_window = term_fullscreen_state.win_id == current_win
-        local should_restore = term_fullscreen_state.active and saved_win_valid and is_same_window
-        if should_restore then
-          if term_fullscreen_state.prev_height then
-            pcall(vim.api.nvim_win_set_height, current_win, term_fullscreen_state.prev_height)
-          end
-          if term_fullscreen_state.prev_width then
-            pcall(vim.api.nvim_win_set_width, current_win, term_fullscreen_state.prev_width)
-          end
-          reset_fullscreen_state()
+        local saved = vim.w.term_fullscreen_restore
+        if saved then
+          vim.w.term_fullscreen_restore = nil
+          vim.cmd(saved)
         else
-          local orig_height = vim.api.nvim_win_get_height(current_win)
-          local orig_width = 80
-          pcall(vim.api.nvim_win_set_width, current_win, orig_width)
-          term_fullscreen_state = { win_id = current_win, prev_height = orig_height, prev_width = orig_width, active = true }
-          local full_height = vim.o.lines - 2
-          local full_width = vim.o.columns
-          pcall(vim.api.nvim_win_set_height, current_win, full_height)
-          pcall(vim.api.nvim_win_set_width, current_win, full_width)
+          vim.w.term_fullscreen_restore = vim.fn.winrestcmd()
+          vim.cmd("wincmd |")
+          vim.cmd("wincmd _")
         end
       end
+
+      local function set_terminal_keymaps(buf)
+        local map = function(mode, lhs, rhs, desc)
+          vim.keymap.set(mode, lhs, rhs, { buffer = buf, silent = true, desc = desc })
+        end
+        map("t", "<C-\\>", [[<C-\><C-n>]], "Exit terminal mode")
+        -- Ctrl-M and Enter are the same key unless both are mapped (:h CTRL-I).
+        -- Map <CR> to itself so Enter still reaches the shell; Ghostty sends
+        -- Ctrl-M distinctly (CSI u), so Ctrl-M is free to toggle fullscreen.
+        map({ "t", "n" }, "<CR>", "<CR>", "Enter")
+        map({ "t", "n" }, "<C-m>", _ToggleCurrentTerminalFullscreen, "Toggle terminal fullscreen")
+        map({ "t", "n" }, "<M-m>", _ToggleCurrentTerminalFullscreen, "Toggle terminal fullscreen")
+      end
+
+      vim.api.nvim_create_autocmd("TermOpen", {
+        pattern = "term://*",
+        callback = function(ev) set_terminal_keymaps(ev.buf) end,
+      })
     end,
   },
 
@@ -697,6 +723,38 @@ require('lazy').setup({
         man = { update_delay = 300 },
       })
     end,
+  },
+
+  -- completion
+  {
+    "saghen/blink.cmp",
+    version = "1.*", -- release tags ship a prebuilt fuzzy matcher; 2.0 is a breaking release
+    event = "InsertEnter",
+    opts = {
+      -- IDE-style: Ctrl-n/p move the selection without touching the text, Tab inserts it.
+      keymap = {
+        preset = "none",
+        ["<C-n>"] = { "show", "select_next", "fallback" },
+        ["<C-p>"] = { "show", "select_prev", "fallback" },
+        ["<Up>"] = { "select_prev", "fallback" },
+        ["<Down>"] = { "select_next", "fallback" },
+        ["<Tab>"] = { "accept", "snippet_forward", "fallback" },
+        ["<S-Tab>"] = { "snippet_backward", "fallback" },
+        ["<C-,>"] = { "show", "show_documentation", "hide_documentation" },
+        ["<C-e>"] = { "cancel", "fallback" },
+        ["<C-u>"] = { "scroll_documentation_up", "fallback" },
+        ["<C-d>"] = { "scroll_documentation_down", "fallback" },
+      },
+      completion = {
+        list = { selection = { preselect = true, auto_insert = false } },
+        trigger = { show_on_backspace_in_keyword = true },
+        documentation = { auto_show = true, auto_show_delay_ms = 200 },
+      },
+      sources = { default = { "lsp", "path", "snippets", "buffer" } },
+      fuzzy = { implementation = "prefer_rust_with_warning" },
+      signature = { enabled = true },
+      cmdline = { enabled = false },
+    },
   },
 
   -- autopairs
