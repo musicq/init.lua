@@ -6,9 +6,11 @@ local M = {}
 -- lspconfig names of servers to enable. oxfmt and tailwindcss only attach in
 -- projects that have their config files; oxlint attaches to every JS/TS
 -- project (see oxlint_root below). rust_analyzer is handled by rustaceanvim.
+-- tsc is TypeScript 7's native language server (`tsc --lsp`). It uses the
+-- project's node_modules/.bin/tsc when that is 7.0+, else Mason's tsc.
 M.servers = {
   "lua_ls",
-  "ts_ls", -- switch to "tsc" once a TypeScript 7 `tsc` is on PATH (never both)
+  "tsc", -- TypeScript 7 native LSP; replaces ts_ls (never enable both)
   "oxlint", -- replaces eslint; convert eslint configs with `npx @oxlint/migrate`
   "oxfmt",
   "cssls",
@@ -24,7 +26,7 @@ M.servers = {
 -- Mason package names installed by :MasonInstallAll.
 M.mason_packages = {
   "lua-language-server",
-  "typescript-language-server",
+  "tsc", -- TypeScript 7
   "oxlint",
   "oxfmt",
   "css-lsp",
@@ -128,17 +130,9 @@ function M.setup()
     },
   })
 
-  -- ts_ls only returns inlay hints when asked to (toggle with <leader>th)
-  local ts_inlay = {
-    includeInlayParameterNameHints = "literals",
-    includeInlayFunctionParameterTypeHints = true,
-    includeInlayVariableTypeHints = false,
-    includeInlayPropertyDeclarationTypeHints = true,
-    includeInlayFunctionLikeReturnTypeHints = true,
-    includeInlayEnumMemberValueHints = true,
-  }
-  vim.lsp.config("ts_ls", {
-    settings = { typescript = { inlayHints = ts_inlay }, javascript = { inlayHints = ts_inlay } },
+  -- Inlay hints are off until toggled with <leader>th; variable types are too noisy
+  vim.lsp.config("tsc", {
+    settings = { ["js/ts"] = { inlayHints = { variableTypes = { enabled = false } } } },
   })
 
   vim.lsp.config("oxlint", { root_dir = M.oxlint_root })
