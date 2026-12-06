@@ -46,11 +46,12 @@ map("v", ">", ">gv")
 map("x", "<A-j>", ":move '>+1<cr>gv=gv", { silent = true, desc = "Move selection down" })
 map("x", "<A-k>", ":move '<-2<cr>gv=gv", { silent = true, desc = "Move selection up" })
 
--- Terminal window navigation
-map("t", "<C-h>", [[<C-\><C-n><C-w>h]])
-map("t", "<C-j>", [[<C-\><C-n><C-w>j]])
-map("t", "<C-k>", [[<C-\><C-n><C-w>k]])
-map("t", "<C-l>", [[<C-\><C-n><C-w>l]])
+-- Terminal window navigation: same Alt-h/j/k/l as normal mode so Ctrl-h/j/k/l
+-- go back to the shell (backspace, accept-line, kill-line, clear-screen).
+map("t", "<M-h>", [[<C-\><C-n><C-w>h]], { desc = "Window left" })
+map("t", "<M-j>", [[<C-\><C-n><C-w>j]], { desc = "Window down" })
+map("t", "<M-k>", [[<C-\><C-n><C-w>k]], { desc = "Window up" })
+map("t", "<M-l>", [[<C-\><C-n><C-w>l]], { desc = "Window right" })
 
 -- Diagnostics / toggles
 map("n", "<leader>xq", vim.diagnostic.setloclist, { desc = "Diagnostics to loclist" })

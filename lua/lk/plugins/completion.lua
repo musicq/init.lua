@@ -3,22 +3,30 @@ return {
     "saghen/blink.cmp",
     version = "1.*", -- release tags ship a prebuilt Rust fuzzy matcher
     dependencies = { "rafamadriz/friendly-snippets" },
-    event = { "InsertEnter", "CmdlineEnter" },
+    event = "InsertEnter",
     opts = {
+      -- IDE-style: Ctrl-n/p move the selection without touching the text, Tab inserts it.
       keymap = {
-        preset = "default", -- <C-y> accept, <C-n>/<C-p> select, <C-space> open, <C-e> close
-        ["<CR>"] = { "accept", "fallback" },
-        ["<Tab>"] = { "snippet_forward", "select_next", "fallback" },
-        ["<S-Tab>"] = { "snippet_backward", "select_prev", "fallback" },
-        ["<C-j>"] = { "select_next", "fallback" },
-        ["<C-k>"] = { "select_prev", "fallback" },
+        preset = "none",
+        ["<C-n>"] = { "show", "select_next", "fallback" },
+        ["<C-p>"] = { "show", "select_prev", "fallback" },
+        ["<Up>"] = { "select_prev", "fallback" },
+        ["<Down>"] = { "select_next", "fallback" },
+        ["<Tab>"] = { "accept", "snippet_forward", "fallback" },
+        ["<S-Tab>"] = { "snippet_backward", "fallback" },
+        ["<C-,>"] = { "show", "show_documentation", "hide_documentation" },
+        ["<C-e>"] = { "cancel", "fallback" },
+        ["<C-u>"] = { "scroll_documentation_up", "fallback" },
+        ["<C-d>"] = { "scroll_documentation_down", "fallback" },
       },
       completion = {
-        list = { selection = { preselect = false, auto_insert = true } },
+        list = { selection = { preselect = true, auto_insert = false } },
+        trigger = { show_on_backspace_in_keyword = true },
         documentation = { auto_show = true, auto_show_delay_ms = 200 },
         menu = { draw = { treesitter = { "lsp" } } },
       },
       signature = { enabled = true },
+      cmdline = { enabled = false },
       sources = {
         default = { "lsp", "path", "snippets", "buffer" },
         per_filetype = { lua = { inherit_defaults = true, "lazydev" } },

@@ -13,6 +13,8 @@ M.overrides = {
   LspReferenceText = { bg = "#222222" },
   LspReferenceRead = { bg = "#222222" },
   LspReferenceWrite = { bg = "#222222" },
+  -- vitesse draws pane separators in the foreground color (near white)
+  WinSeparator = { fg = "#333333", bg = "NONE" },
 }
 
 local cache_path = vim.fn.stdpath("cache") .. "/lk/theme.lua"

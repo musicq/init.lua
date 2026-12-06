@@ -1,7 +1,8 @@
 return {
   {
     "lewis6991/gitsigns.nvim",
-    event = { "BufReadPost", "BufNewFile", "BufWritePre" },
+    -- After the first screen is drawn; setup attaches to buffers already open.
+    event = "VeryLazy",
     keys = {
       { "<leader>bl", "<cmd>Gitsigns blame_line<cr>", desc = "Git blame line" },
       { "<leader>ph", "<cmd>Gitsigns preview_hunk<cr>", desc = "Git preview hunk" },

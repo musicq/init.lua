@@ -201,24 +201,17 @@ return {
         },
       })
 
-      local state = { win_id = nil, prev_height = nil, prev_width = nil, active = false }
-      local function reset() state = { win_id = nil, prev_height = nil, prev_width = nil, active = false } end
-
+      -- Maximize the current window, or restore the exact layout from before.
+      -- The saved layout lives on the window, so each terminal toggles on its own.
       local function toggle_fullscreen()
-        local win = vim.api.nvim_get_current_win()
-        local saved_valid = state.win_id and vim.api.nvim_win_is_valid(state.win_id)
-        if state.active and not saved_valid then reset() end
-        if state.active and saved_valid and state.win_id == win then
-          if state.prev_height then pcall(vim.api.nvim_win_set_height, win, state.prev_height) end
-          if state.prev_width then pcall(vim.api.nvim_win_set_width, win, state.prev_width) end
-          reset()
+        local saved = vim.w.term_fullscreen_restore
+        if saved then
+          vim.w.term_fullscreen_restore = nil
+          vim.cmd(saved)
         else
-          local orig_height = vim.api.nvim_win_get_height(win)
-          local orig_width = 80
-          pcall(vim.api.nvim_win_set_width, win, orig_width)
-          state = { win_id = win, prev_height = orig_height, prev_width = orig_width, active = true }
-          pcall(vim.api.nvim_win_set_height, win, vim.o.lines - 2)
-          pcall(vim.api.nvim_win_set_width, win, vim.o.columns)
+          vim.w.term_fullscreen_restore = vim.fn.winrestcmd()
+          vim.cmd("wincmd |")
+          vim.cmd("wincmd _")
         end
       end
 
@@ -226,12 +219,16 @@ return {
         group = vim.api.nvim_create_augroup("lk_toggleterm", { clear = true }),
         pattern = "term://*",
         callback = function(ev)
-          vim.keymap.set("t", [[<C-\>]], [[<C-\><C-n>]], { buffer = ev.buf })
-          vim.keymap.set("t", "<M-m>", function()
-            vim.cmd.stopinsert()
-            toggle_fullscreen()
-            vim.cmd.startinsert()
-          end, { buffer = ev.buf, silent = true, desc = "Toggle terminal fullscreen" })
+          local function map(mode, lhs, rhs, desc)
+            vim.keymap.set(mode, lhs, rhs, { buffer = ev.buf, silent = true, desc = desc })
+          end
+          map("t", [[<C-\>]], [[<C-\><C-n>]], "Exit terminal mode")
+          -- Ctrl-M and Enter are the same key unless both are mapped (:h CTRL-I).
+          -- Map <CR> to itself so Enter still reaches the shell; Ghostty sends
+          -- Ctrl-M distinctly (CSI u), so Ctrl-M is free to toggle fullscreen.
+          map({ "t", "n" }, "<CR>", "<CR>", "Enter")
+          map({ "t", "n" }, "<C-m>", toggle_fullscreen, "Toggle terminal fullscreen")
+          map({ "t", "n" }, "<M-m>", toggle_fullscreen, "Toggle terminal fullscreen")
         end,
       })
     end,
