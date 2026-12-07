@@ -8,7 +8,12 @@ return {
     "stevearc/oil.nvim",
     lazy = false,
     keys = {
-      { "-", "<cmd>Oil --preview<cr>", desc = "Open parent directory" },
+      -- preview opens on the left so the file tree stays on the right
+      {
+        "-",
+        function() require("oil").open(nil, { preview = { split = "aboveleft" } }) end,
+        desc = "Open parent directory",
+      },
     },
     opts = {
       default_file_explorer = true,
@@ -21,7 +26,7 @@ return {
         ["<C-s>"] = "actions.select_vsplit",
         ["<C-h>"] = "actions.select_split",
         ["<C-t>"] = "actions.select_tab",
-        ["<C-p>"] = "actions.preview",
+        ["<C-p>"] = { "actions.preview", opts = { split = "aboveleft" } },
         ["<C-c>"] = "actions.close",
         ["<C-l>"] = "actions.refresh",
         ["h"] = "actions.parent",
