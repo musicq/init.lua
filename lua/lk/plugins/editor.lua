@@ -1,3 +1,11 @@
+-- oil's preview splits the window evenly; shrink the tree side to a fixed width
+local OIL_TREE_WIDTH = 35
+local function oil_preview_opened(tree_win)
+  return function(err)
+    if not err and vim.api.nvim_win_is_valid(tree_win) then vim.api.nvim_win_set_width(tree_win, OIL_TREE_WIDTH) end
+  end
+end
+
 local function pick(name, opts)
   return function() require("telescope.builtin")[name](opts or {}) end
 end
@@ -11,7 +19,10 @@ return {
       -- preview opens on the left so the file tree stays on the right
       {
         "-",
-        function() require("oil").open(nil, { preview = { split = "aboveleft" } }) end,
+        function()
+          local win = vim.api.nvim_get_current_win()
+          require("oil").open(nil, { preview = { split = "aboveleft" } }, oil_preview_opened(win))
+        end,
         desc = "Open parent directory",
       },
     },
@@ -26,7 +37,17 @@ return {
         ["<C-s>"] = "actions.select_vsplit",
         ["<C-h>"] = "actions.select_split",
         ["<C-t>"] = "actions.select_tab",
-        ["<C-p>"] = { "actions.preview", opts = { split = "aboveleft" } },
+        ["<C-p>"] = {
+          desc = "Toggle preview (tree stays narrow on the right)",
+          callback = function()
+            -- same toggle as actions.preview: close if already previewing this entry
+            local preview, entry = require("oil.util").get_preview_win(), require("oil").get_cursor_entry()
+            if preview and entry and vim.w[preview].oil_entry_id == entry.id then
+              return vim.api.nvim_win_close(preview, true)
+            end
+            require("oil").open_preview({ split = "aboveleft" }, oil_preview_opened(vim.api.nvim_get_current_win()))
+          end,
+        },
         ["<C-c>"] = "actions.close",
         ["<C-l>"] = "actions.refresh",
         ["h"] = "actions.parent",

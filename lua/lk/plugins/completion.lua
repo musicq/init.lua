@@ -5,7 +5,7 @@ return {
     dependencies = { "rafamadriz/friendly-snippets" },
     event = "InsertEnter",
     opts = {
-      -- IDE-style: Ctrl-n/p move the selection without touching the text, Tab inserts it.
+      -- IDE-style: Ctrl-n/p move the selection without touching the text, Tab/Enter insert it.
       keymap = {
         preset = "none",
         ["<C-n>"] = { "show", "select_next", "fallback" },
@@ -13,6 +13,7 @@ return {
         ["<Up>"] = { "select_prev", "fallback" },
         ["<Down>"] = { "select_next", "fallback" },
         ["<Tab>"] = { "accept", "snippet_forward", "fallback" },
+        ["<CR>"] = { "accept", "fallback" },
         ["<S-Tab>"] = { "snippet_backward", "fallback" },
         ["<C-,>"] = { "show", "show_documentation", "hide_documentation" },
         ["<C-e>"] = { "cancel", "fallback" },
