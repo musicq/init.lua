@@ -344,7 +344,7 @@ return {
         min_height = { 10, 0.1 },
         max_width = 0.8,
         min_width = { 0.2, 20 },
-        win_opts = { cursorline = true, winblend = 10 },
+        win_opts = { cursorline = true, winblend = 0 },
         autojump = true,
         preview = true,
         keymaps = {
